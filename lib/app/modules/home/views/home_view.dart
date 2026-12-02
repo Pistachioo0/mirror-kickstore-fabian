@@ -8,6 +8,7 @@ import 'components/product_card.dart';
 import 'components/promo_banner.dart';
 import 'package:e_commerce/app/data/local/storage_service.dart';
 import '../widgets/product_card_shimmer.dart';
+import 'package:e_commerce/app/core/services/auth_service.dart';
 
 class HomeView extends GetView<HomeController> {
   const HomeView({super.key});
@@ -54,6 +55,24 @@ class HomeView extends GetView<HomeController> {
           ],
         ),
         actions: [
+          Obx(() {
+            final isLoggedIn = Get.isRegistered<AuthService>() && AuthService.to.isLoggedIn.value;
+            return IconButton(
+              tooltip: isLoggedIn ? 'Profil Akun' : 'Masuk',
+              icon: Icon(
+                isLoggedIn ? Icons.account_circle : Icons.person_outline,
+                color: isLoggedIn ? AppColors.primary : null,
+              ),
+              onPressed: () {
+                if (isLoggedIn) {
+                  _showAccountBottomSheet(context);
+                } else {
+                  Get.toNamed(Routes.LOGIN);
+                }
+              },
+            );
+          }),
+
           IconButton(
             tooltip: 'Wishlist Favorit',
             icon: const Icon(Icons.favorite_border_rounded),
@@ -310,6 +329,111 @@ class HomeView extends GetView<HomeController> {
             ],
           ),
         ),
+      ),
+    );
+  }
+    void _showAccountBottomSheet(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final auth = AuthService.to;
+
+    Get.bottomSheet(
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.darkSurface : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade400,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const CircleAvatar(
+              radius: 35,
+              backgroundColor: AppColors.primary,
+              child: Icon(Icons.person, size: 40, color: Colors.white),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Akun Terautentikasi',
+              style: TextStyle(fontSize: 12, color: AppColors.success, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              auth.currentUserEmail.value,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _quickAction(Icons.receipt_long, 'Pesanan', () {
+                  Get.back();
+                  Get.toNamed(Routes.ORDERS);
+                }),
+                _quickAction(Icons.favorite, 'Wishlist', () {
+                  Get.back();
+                  Get.toNamed(Routes.WISHLIST);
+                }),
+              ],
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  Get.back(); // Tutup bottom sheet
+                  Get.defaultDialog(
+                    title: 'Keluar Akun?',
+                    middleText: 'Apakah Anda yakin ingin keluar dari akun ini?',
+                    textCancel: 'Batal',
+                    textConfirm: 'Ya, Keluar',
+                    confirmTextColor: Colors.white,
+                    buttonColor: AppColors.error,
+                    onConfirm: () async {
+                      Get.back(); // Tutup dialog
+                      await auth.logout();
+                      Get.offAllNamed(Routes.HOME);
+                    },
+                  );
+                },
+                icon: const Icon(Icons.logout),
+                label: const Text('Keluar dari Akun'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.error,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ),
+      ),
+      isScrollControlled: true,
+    );
+  }
+
+  Widget _quickAction(IconData icon, String label, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Column(
+        children: [
+          CircleAvatar(
+            radius: 24,
+            backgroundColor: AppColors.primary.withAlpha(30),
+            child: Icon(icon, color: AppColors.primary),
+          ),
+          const SizedBox(height: 8),
+          Text(label, style: const TextStyle(fontSize: 12)),
+        ],
       ),
     );
   }

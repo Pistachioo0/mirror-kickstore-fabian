@@ -1,18 +1,13 @@
-import '../../../core/services/auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../../routes/app_pages.dart';
+import '../../../core/services/auth_service.dart';
 
 class LoginController extends GetxController {
-  // 1. Form key
   final formKey = GlobalKey<FormState>();
-
-  // 2. Text controllers
   late final TextEditingController emailController;
   late final TextEditingController passwordController;
 
-  // 3. State reaktif
   final isLoading = false.obs;
   final isPasswordHidden = true.obs;
 
@@ -30,31 +25,17 @@ class LoginController extends GetxController {
     super.onClose();
   }
 
-  // 4. Validator email (Regex)
   String? validateEmail(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Alamat email wajib diisi';
-    }
-    final emailRegex = RegExp(
-      r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
-    );
-    if (!emailRegex.hasMatch(value.trim())) {
-      return 'Format email tidak valid (contoh: nama@sekolah.sch.id)';
-    }
+    if (value == null || value.trim().isEmpty) return 'Alamat email wajib diisi';
+    final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
+    if (!emailRegex.hasMatch(value.trim())) return 'Format email tidak valid';
     return null;
   }
 
-  // 5. Validator password — SUDAH termasuk tantangan angka
   String? validatePassword(String? value) {
-    if (value == null || value.isEmpty) {
-      return 'Kata sandi wajib diisi';
-    }
-    if (value.length < 6) {
-      return 'Kata sandi minimal 6 karakter';
-    }
-    if (!RegExp(r'[0-9]').hasMatch(value)) {
-      return 'Kata sandi harus mengandung minimal 1 angka (0-9)';
-    }
+    if (value == null || value.isEmpty) return 'Kata sandi wajib diisi';
+    if (value.length < 6) return 'Kata sandi minimal 6 karakter';
+    if (!RegExp(r'[0-9]').hasMatch(value)) return 'Harus mengandung minimal 1 angka';
     return null;
   }
 
@@ -62,31 +43,52 @@ class LoginController extends GetxController {
     isPasswordHidden.value = !isPasswordHidden.value;
   }
 
-  // 6. Login
   Future<void> login() async {
-    if (!formKey.currentState!.validate()) return;
+    if (formKey.currentState != null && !formKey.currentState!.validate()) return;
 
     isLoading.value = true;
-    await Future.delayed(const Duration(seconds: 1));
-    isLoading.value = false;
+    try {
+      // 1. Login ke Firebase
+      if (Get.isRegistered<AuthService>()) {
+        await AuthService.to.login(
+          emailController.text.trim(),
+          passwordController.text,
+        );
+      }
 
-    Get.snackbar(
-      'Berhasil',
-      'Selamat datang, ${emailController.text.trim()}',
-      snackPosition: SnackPosition.BOTTOM,
-      duration: const Duration(seconds: 2),
-    );
-    await AuthService.to.login(emailController.text.trim());
+      // 2. Baca returnRoute
+      String? returnRoute;
+      if (Get.isRegistered<AuthService>()) {
+        returnRoute = AuthService.to.redirectRoute;
+        AuthService.to.redirectRoute = null;
+      }
 
-    String? returnRoute;
-    if (Get.isRegistered<AuthService>()) {
-      returnRoute = AuthService.to.redirectRoute;
-      AuthService.to.redirectRoute = null;
-    }
-    if (returnRoute != null && returnRoute.isNotEmpty) {
-      Get.offNamed(returnRoute);
-    } else {
-      Get.offAllNamed(Routes.HOME);
+      // 3. Snackbar Sukses
+      Get.snackbar(
+        'Berhasil Masuk 🎉',
+        'Selamat datang, ${emailController.text.trim()}',
+        snackPosition: SnackPosition.BOTTOM,
+        duration: const Duration(seconds: 2),
+      );
+
+      // 4. Navigasi (Pakai offAllNamed!)
+      if (returnRoute != null && returnRoute.isNotEmpty) {
+        Get.offAllNamed(returnRoute);
+      } else {
+        Get.offAllNamed('/home'); // Sesuaikan string '/home' dengan route beranda kamu
+      }
+    } catch (e) {
+      final msg = AuthService.mapFirebaseAuthError(e);
+      Get.snackbar(
+        'Gagal Masuk',
+        msg,
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.redAccent,
+        colorText: Colors.white,
+        duration: const Duration(seconds: 3),
+      );
+    } finally {
+      isLoading.value = false;
     }
   }
 }

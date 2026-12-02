@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../routes/app_pages.dart';
 import '../services/auth_service.dart';
 
 class AuthMiddleware extends GetMiddleware {
@@ -11,7 +10,8 @@ class AuthMiddleware extends GetMiddleware {
   @override
   RouteSettings? redirect(String? route) {
     if (!AuthService.to.isLoggedIn.value) {
-      AuthService.to.redirectRoute = route;
+      // Simpan rute checkout secara eksplisit menggunakan string path
+      AuthService.to.redirectRoute = '/checkout';
 
       Get.snackbar(
         'Akses Dibatasi',
@@ -19,11 +19,11 @@ class AuthMiddleware extends GetMiddleware {
         snackPosition: SnackPosition.TOP,
         backgroundColor: const Color(0xFF1E293B),
         colorText: Colors.white,
-        icon: const Icon(Icons.lock_outline_rounded,
-            color: Colors.orangeAccent),
+        icon: const Icon(Icons.lock_outline_rounded, color: Colors.orangeAccent),
       );
 
-      return const RouteSettings(name: Routes.LOGIN);
+      // Kembalikan ke halaman login
+      return const RouteSettings(name: '/login');
     }
     return null;
   }

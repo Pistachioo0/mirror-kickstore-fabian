@@ -29,29 +29,46 @@ class CheckoutController extends GetxController {
   final selectedPaymentMethod = 0.obs;
   final isLoading = false.obs;
 
-  // TANTANGAN: Kupon diskon
   final discountAmount = 0.obs;
   final appliedCouponCode = ''.obs;
 
   final List<CourierOption> courierOptions = const [
-    CourierOption(
-        name: 'JNE Reguler', estimatedTime: '2-3 hari kerja', cost: 25000),
-    CourierOption(
-        name: 'SiCepat BEST', estimatedTime: '1-2 hari kerja', cost: 22000),
-    CourierOption(
-        name: 'GoSend Instant',
-        estimatedTime: 'Tiba hari ini (Instant 3-4 jam)',
-        cost: 35000),
+    CourierOption(name: 'JNE Reguler', estimatedTime: '2-3 hari kerja', cost: 25000),
+    CourierOption(name: 'SiCepat BEST', estimatedTime: '1-2 hari kerja', cost: 22000),
+    CourierOption(name: 'GoSend Instant', estimatedTime: 'Tiba hari ini (Instant 3-4 jam)', cost: 35000),
   ];
 
-  CartController get cart => Get.find<CartController>();
+  // Jaring pengaman: jangan sampai crash kalau CartController belum siap
+  CartController get cart {
+    try {
+      if (Get.isRegistered<CartController>()) {
+        return Get.find<CartController>();
+      }
+      return Get.put(CartController());
+    } catch (e) {
+      print(">>> ERROR CART: $e");
+      return Get.put(CartController()); 
+    }
+  }
 
-  int get subtotal => cart.subtotal;
-  int get tax => cart.tax;
-  int get courierFee =>
-      cart.items.isEmpty ? 0 : courierOptions[selectedCourierIndex.value].cost;
+  // Jaring pengaman: kalau cart error, anggap 0
+  int get subtotal {
+    try { return cart.subtotal; } catch (_) { return 0; }
+  }
+
+  int get tax {
+    try { return cart.tax; } catch (_) { return 0; }
+  }
+
+  int get courierFee {
+    try { return cart.items.isEmpty ? 0 : courierOptions[selectedCourierIndex.value].cost; } catch (_) { return 0; }
+  }
+
   int get promoDiscount => discountAmount.value;
-  int get grandTotal => subtotal + tax + courierFee - promoDiscount;
+  
+  int get grandTotal {
+    try { return subtotal + tax + courierFee - promoDiscount; } catch (_) { return 0; }
+  }
 
   String _fmt(int amount) {
     final f = amount.toString().replaceAllMapped(
@@ -75,6 +92,7 @@ class CheckoutController extends GetxController {
     addressController = TextEditingController();
     notesController = TextEditingController();
     couponController = TextEditingController();
+    print(">>> CHECKOUT CONTROLLER BERHASIL DI-INIT");
   }
 
   @override
@@ -112,54 +130,27 @@ class CheckoutController extends GetxController {
     if (normalized == 'SMKBISA' || normalized == 'KICKS10') {
       discountAmount.value = 25000;
       appliedCouponCode.value = normalized;
-      Get.snackbar(
-        'Kupon Berhasil Dipasang! 🎉',
-        'Hemat Rp 25.000 untuk pesanan sneakers impianmu.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: const Color(0xFF10B981),
-        colorText: Colors.white,
-        margin: const EdgeInsets.all(16),
-        borderRadius: 12,
-        duration: const Duration(seconds: 2),
-      );
+      Get.snackbar('Kupon Berhasil Dipasang! 🎉', 'Hemat Rp 25.000 untuk pesanan sneakers impianmu.',
+        snackPosition: SnackPosition.BOTTOM, backgroundColor: const Color(0xFF10B981), colorText: Colors.white);
     } else {
       discountAmount.value = 0;
       appliedCouponCode.value = '';
-      Get.snackbar(
-        'Kupon Tidak Valid',
-        'Kode kupon promo tidak ditemukan atau telah kedaluwarsa.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: const Color(0xFFEF4444),
-        colorText: Colors.white,
-        margin: const EdgeInsets.all(16),
-        borderRadius: 12,
-        duration: const Duration(seconds: 2),
-      );
+      Get.snackbar('Kupon Tidak Valid', 'Kode kupon promo tidak ditemukan atau telah kedaluwarsa.',
+        snackPosition: SnackPosition.BOTTOM, backgroundColor: const Color(0xFFEF4444), colorText: Colors.white);
     }
   }
 
   Future<void> placeOrder() async {
-    if (formKey.currentState == null ||
-        !formKey.currentState!.validate()) {
-      return;
-    }
-
+    if (formKey.currentState == null || !formKey.currentState!.validate()) return;
     isLoading.value = true;
     await Future.delayed(const Duration(seconds: 1));
-    await cart.clearCartAsync();
+    try { await cart.clearCartAsync(); } catch (_) {}
     isLoading.value = false;
-
     Get.defaultDialog(
       title: 'Pesanan Sukses! 🎉',
-      middleText:
-          'Pesanan kamu sedang diproses.\nTotal: ${_fmt(grandTotal)}\nKurir: ${courierOptions[selectedCourierIndex.value].name}',
-      textConfirm: 'Lihat Pesanan',
-      confirmTextColor: Colors.white,
-      buttonColor: const Color(0xFF4F46E5),
-      onConfirm: () {
-        Get.back();
-        Get.offAllNamed(Routes.ORDERS);
-      },
+      middleText: 'Total: ${_fmt(grandTotal)}',
+      textConfirm: 'Lihat Pesanan', confirmTextColor: Colors.white, buttonColor: const Color(0xFF4F46E5),
+      onConfirm: () { Get.back(); Get.offAllNamed(Routes.ORDERS); },
       onCancel: () {},
     );
   }
