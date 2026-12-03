@@ -1,3 +1,6 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 allprojects {
     repositories {
         google()
@@ -17,6 +20,15 @@ subprojects {
 }
 subprojects {
     project.evaluationDependsOn(":app")
+}
+
+subprojects {
+    configurations.all {
+        resolutionStrategy {
+            force("org.jetbrains.kotlin:kotlin-stdlib:2.2.20")
+            force("org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.2.20")
+        }
+    }
 }
 
 tasks.register<Delete>("clean") {
